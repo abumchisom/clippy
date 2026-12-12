@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Clippy for macOS — Native Windows-style multi-format clipboard manager with 100-item history, up to 10 pinned items, instant search, and 100% local privacy. Open source under MIT." />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>Clippy for macOS — Multi-Format Clipboard History &amp; Pinned Items</title>
+  <link rel="icon" type="image/png" href="./assets/icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-50 bg-slate-950/80 backdrop-blur-xl border-b border-slate-800/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <a href="#" class="flex items-center gap-3">
+        <img src="./assets/icon.png" alt="Clippy App Icon" class="w-10 h-10 rounded-xl shadow-lg shadow-indigo-500/20" />
+        <div>
+          <span class="font-bold text-lg text-white tracking-tight">Clippy</span>
+          <span class="hidden sm:inline-block ml-2 text-[10px] font-semibold tracking-wider text-indigo-400 uppercase bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-full">macOS v1.0 • Open Source</span>
+        </div>
+      </a>
+
+      <div class="flex items-center gap-3 sm:gap-5">
+        <a href="#demo" class="hidden md:inline-flex text-xs font-semibold text-slate-300 hover:text-white transition-colors">
+          Live Demo
+        </a>
+        <a href="#install-guide" class="hidden md:inline-flex text-xs font-semibold text-slate-300 hover:text-white transition-colors">
+          Setup Guide
+        </a>
+        <a
+          href="https://github.com/abumchisom/clippy"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold transition-all"
+        >
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+          </svg>
+          <span class="hidden sm:inline">GitHub</span>
+        </a>
+        <a
+          href="./Clippy.dmg"
+          download="Clippy.dmg"
+          class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-600/20 transition-all hover:scale-[1.02]"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Download .dmg</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- HERO SECTION -->
+  <section class="relative overflow-hidden pt-16 pb-20 border-b border-slate-900">
+    <div class="absolute inset-0 bg-gradient-to-b from-indigo-950/35 via-transparent to-transparent pointer-events-none"></div>
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10">
+
+      <!-- Privacy & Native Pill -->
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs font-medium text-slate-300 mb-6 shadow-sm">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>100% Local Swift &amp; SwiftUI • Universal Apple Silicon &amp; Intel • MIT Open Source</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white tracking-tight leading-tight max-w-4xl mx-auto">
+        The Windows-Style Clipboard <br class="hidden sm:inline" />
+        <span class="bg-gradient-to-r from-indigo-400 via-cyan-300 to-emerald-400 bg-clip-text text-transparent">Built Natively for macOS.</span>
+      </h1>
+
+      <p class="mt-5 text-base sm:text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed">
+        Stop losing what you copied five seconds ago. Keep up to <strong class="text-slate-200">100 items</strong> across text, rich text, images, and files at the same time—and <strong class="text-orange-300">pin up to 10 essentials</strong> permanently at the top. Summon anywhere with <kbd class="px-2 py-0.5 text-xs font-mono bg-slate-800 border border-slate-700 rounded text-slate-200">⌃⌘V</kbd>.
+      </p>
+
+      <!-- Primary Action Buttons -->
+      <div class="mt-8 flex flex-wrap items-center justify-center gap-4">
+        <a
+          href="./Clippy.dmg"
+          download="Clippy.dmg"
+          class="flex items-center gap-3 px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-xl shadow-emerald-600/25 transition-all hover:scale-105"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <div class="text-left leading-tight">
+            <span class="block text-[10px] text-emerald-200 uppercase tracking-wider">Direct 1-Click Installer</span>
+            <span class="block text-sm font-extrabold">Download for macOS (.dmg)</span>
+          </div>
+        </a>
+
+        <a
+          href="./Clippy-macOS.zip"
+          download="Clippy-macOS.zip"
+          class="flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-bold text-sm transition-all hover:scale-105 shadow-xl"
+        >
+          <span>Download .zip</span>
+        </a>
+
+        <a
+          href="https://github.com/abumchisom/clippy"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-indigo-600/15 hover:bg-indigo-600/25 border border-indigo-500/30 text-indigo-300 font-bold text-sm transition-all hover:scale-105"
+        >
+          <span>Explore Source Code</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          </svg>
+        </a>
+      </div>
+
+      <!-- 1-Line Terminal Installer -->
+      <div class="mt-6 max-w-2xl mx-auto">
+        <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-xl px-4 py-2.5 text-left shadow-inner">
+          <div class="overflow-x-auto whitespace-nowrap text-xs font-mono text-slate-300">
+            <span class="text-emerald-400 select-none">$ </span><span id="install-cmd">curl -fsSL https://abumchisom.github.io/clippy/install.sh | bash</span>
+          </div>
+          <button
+            id="copy-cmd-btn"
+            onclick="copyInstallCmd()"
+            class="shrink-0 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition-colors"
+          >
+            Copy
+          </button>
+        </div>
+        <p class="mt-2 text-xs text-slate-500">
+          macOS 14.0 Sonoma or newer • Apple Silicon (M1–M4) &amp; Intel Universal Binary • ~1 MB • Zero telemetry
+        </p>
+      </div>
+
+      <!-- Feature Highlights Strip -->
+      <div class="mt-12 grid grid-cols-2 md:grid-cols-4 gap-3 max-w-4xl mx-auto">
+        <div class="bg-slate-900/60 p-4 rounded-2xl border border-slate-800 text-left">
+          <div class="text-orange-400 font-bold text-sm mb-1">📌 Pin Up to 10 Items</div>
+          <p class="text-xs text-slate-400">Keep snippets, links, images, or files locked at the top—never evicted by new copies.</p>
+        </div>
+        <div class="bg-slate-900/60 p-4 rounded-2xl border border-slate-800 text-left">
+          <div class="text-indigo-400 font-bold text-sm mb-1">🎨 All Media Formats</div>
+          <p class="text-xs text-slate-400">Preserves raw pasteboard types: plain text, rich text/HTML, PNG/TIFF images, and Finder files.</p>
+        </div>
+        <div class="bg-slate-900/60 p-4 rounded-2xl border border-slate-800 text-left">
+          <div class="text-cyan-400 font-bold text-sm mb-1">⚡ Global ⌃⌘V Popup</div>
+          <p class="text-xs text-slate-400">Summon over any full-screen app, type to filter instantly, and press <code class="font-mono text-cyan-300">↩</code> to paste.</p>
+        </div>
+        <div class="bg-slate-900/60 p-4 rounded-2xl border border-slate-800 text-left">
+          <div class="text-emerald-400 font-bold text-sm mb-1">🔒 Password-Safe</div>
+          <p class="text-xs text-slate-400">Automatically ignores concealed secrets from 1Password, Keychain, &amp; password managers.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- INTERACTIVE LIVE PANEL PREVIEW -->
+  <section id="demo" class="py-16 border-b border-slate-900 bg-gradient-to-b from-slate-950 via-slate-900/40 to-slate-950">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <span class="text-xs font-bold text-cyan-400 tracking-wider uppercase bg-cyan-500/10 border border-cyan-500/20 px-3 py-1 rounded-full">
+          Interactive Simulator
+        </span>
+        <h2 class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight mt-3">
+          Try the Clippy Panel Right Here
+        </h2>
+        <p class="text-slate-400 text-sm mt-2">
+          Search items, click <strong class="text-orange-400">📌</strong> to pin/unpin (up to 10), click any entry to simulate pasting, or add a test clip below.
+        </p>
+      </div>
+
+      <!-- Simulated macOS Desktop Frame -->
+      <div class="max-w-2xl mx-auto rounded-3xl p-4 sm:p-8 bg-gradient-to-br from-indigo-950/60 via-slate-900 to-cyan-950/40 border border-slate-800 shadow-2xl">
+        <!-- Fake Menu Bar -->
+        <div class="flex items-center justify-between px-4 py-2 mb-6 rounded-xl bg-slate-950/75 border border-slate-800/90 text-xs text-slate-300">
+          <div class="flex items-center gap-4">
+            <span class="font-bold text-white"></span>
+            <span class="font-semibold text-white">Finder</span>
+            <span class="hidden sm:inline text-slate-400">File</span>
+            <span class="hidden sm:inline text-slate-400">Edit</span>
+            <span class="hidden sm:inline text-slate-400">View</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 font-semibold">
+              📋 Clippy <span class="text-[10px] font-mono text-indigo-200">⌃⌘V</span>
+            </span>
+            <span class="text-slate-400 font-mono text-[11px]">Sat 9:58 PM</span>
+          </div>
+        </div>
+
+        <!-- Simulated Clippy Floating Panel (440px) -->
+        <div class="relative max-w-[440px] mx-auto rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-slate-700/80 shadow-2xl overflow-hidden">
+          <!-- Search Header -->
+          <div class="flex items-center gap-2.5 px-3.5 py-3 border-b border-slate-800">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              id="demo-search"
+              type="text"
+              placeholder="Search clipboard…"
+              oninput="renderDemo()"
+              class="w-full bg-transparent text-sm text-white placeholder-slate-500 focus:outline-none"
+            />
+            <span id="demo-pin-count" class="shrink-0 text-xs text-slate-400 font-medium">📌 3/10</span>
+          </div>
+
+          <!-- List Body -->
+          <div id="demo-list" class="max-h-[370px] overflow-y-auto p-2 space-y-1"></div>
+
+          <!-- Toast Overlay -->
+          <div
+            id="demo-toast"
+            class="hidden absolute bottom-12 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-black/85 border border-slate-700 text-xs font-medium text-white shadow-lg whitespace-nowrap"
+          ></div>
+
+          <!-- Panel Footer -->
+          <div class="flex items-center justify-between px-3.5 py-2 border-t border-slate-800 bg-slate-950/50 text-[11px] text-slate-400">
+            <span class="font-mono">↩ paste &nbsp; ↑↓ navigate &nbsp; esc close</span>
+            <div class="flex items-center gap-3">
+              <button onclick="addDemoClip()" class="text-indigo-400 hover:text-indigo-300 font-semibold">+ Copy sample</button>
+              <button onclick="clearDemoUnpinned()" class="hover:text-slate-200">Clear history</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETUP & DOCUMENTATION GUIDE -->
+  <main id="install-guide" class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-16">
+
+    <div class="border-b border-slate-800 pb-8 text-center max-w-2xl mx-auto">
+      <span class="text-xs font-bold text-indigo-400 tracking-wider uppercase bg-indigo-500/10 border border-indigo-500/20 px-3 py-1 rounded-full">
+        Quick Start &amp; Documentation
+      </span>
+      <h2 class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight mt-3">
+        Installing &amp; Using Clippy on macOS
+      </h2>
+      <p class="text-slate-400 text-sm mt-2">
+        Up and running in under 30 seconds—either with the 1-click DMG installer, the 1-line Terminal command, or compiled straight from Swift source.
+      </p>
+    </div>
+
+    <!-- STEP 1: INSTALL -->
+    <section class="space-y-4">
+      <div class="flex items-center gap-3">
+        <span class="w-8 h-8 rounded-lg bg-emerald-600/20 text-emerald-400 font-mono font-bold flex items-center justify-center text-sm border border-emerald-500/30">1</span>
+        <h3 class="text-xl sm:text-2xl font-bold text-white">Install Clippy.app</h3>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-slate-900/60 p-5 rounded-2xl border border-slate-800 space-y-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Option A • Recommended (1-Line Terminal)</span>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Downloads the Universal app, moves it into <code class="font-mono text-emerald-300">/Applications</code>, clears macOS Gatekeeper quarantine automatically, and launches it:
+          </p>
+          <pre class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-slate-200 overflow-x-auto">curl -fsSL https://abumchisom.github.io/clippy/install.sh | bash</pre>
+        </div>
+
+        <div class="bg-slate-900/60 p-5 rounded-2xl border border-slate-800 space-y-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">Option B • Direct DMG / ZIP Download</span>
+          <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-300">
+            <li>Download <a href="./Clippy.dmg" download class="text-emerald-400 underline font-semibold">Clippy.dmg</a> and drag <strong>Clippy.app</strong> into <strong>Applications</strong>.</li>
+            <li>Because Clippy is free open-source software signed ad-hoc (without a paid Apple Developer certificate), the first time you open it: <strong>Right-click Clippy.app → Open</strong> (or allow it under <em>System Settings → Privacy &amp; Security → Open Anyway</em>).</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: ACCESSIBILITY PERMISSION -->
+    <section class="space-y-4">
+      <div class="flex items-center gap-3">
+        <span class="w-8 h-8 rounded-lg bg-indigo-600/20 text-indigo-400 font-mono font-bold flex items-center justify-center text-sm border border-indigo-500/30">2</span>
+        <h3 class="text-xl sm:text-2xl font-bold text-white">Enable 1-Click Auto-Paste (Accessibility)</h3>
+      </div>
+
+      <div class="bg-slate-900/60 p-5 rounded-2xl border border-slate-800 text-xs sm:text-sm text-slate-300 space-y-2">
+        <p class="leading-relaxed">
+          The first time you select an item from Clippy, macOS will prompt you to grant <strong>Accessibility</strong> permission (<em class="text-slate-200">System Settings → Privacy &amp; Security → Accessibility → toggle Clippy ON</em>).
+        </p>
+        <p class="text-slate-400">
+          This lets Clippy synthesize <kbd class="px-1.5 py-0.5 font-mono bg-slate-950 border border-slate-800 rounded text-slate-200">⌘V</kbd> right into whatever app you were typing in. Even without Accessibility enabled, selecting any item still restores it to your system clipboard ready to paste!
+        </p>
+      </div>
+    </section>
+
+    <!-- STEP 3: SHORTCUTS & CONTROLS -->
+    <section class="space-y-4">
+      <div class="flex items-center gap-3">
+        <span class="w-8 h-8 rounded-lg bg-cyan-600/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">3</span>
+        <h3 class="text-xl sm:text-2xl font-bold text-white">Keyboard Shortcuts &amp; Daily Workflow</h3>
+      </div>
+
+      <div class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60">
+        <table class="w-full text-left text-xs sm:text-sm">
+          <thead class="bg-slate-900/90 text-slate-400 uppercase text-[11px] tracking-wider border-b border-slate-800">
+            <tr>
+              <th class="py-3 px-4">Shortcut / Control</th>
+              <th class="py-3 px-4">Action</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/80 text-slate-300">
+            <tr>
+              <td class="py-3 px-4 font-mono text-indigo-300">⌃⌘V (Control + Command + V)</td>
+              <td class="py-3 px-4">Toggle the floating Clippy clipboard panel anywhere, including over full-screen apps</td>
+            </tr>
+            <tr>
+              <td class="py-3 px-4 font-mono text-indigo-300">Type any text</td>
+              <td class="py-3 px-4">Instant case-insensitive filter across both Pinned and Recent items</td>
+            </tr>
+            <tr>
+              <td class="py-3 px-4 font-mono text-indigo-300">↑ / ↓ Arrow Keys</td>
+              <td class="py-3 px-4">Move selection up and down through matching clipboard entries</td>
+            </tr>
+            <tr>
+              <td class="py-3 px-4 font-mono text-indigo-300">↩ Return or Click</td>
+              <td class="py-3 px-4">Restore all original media formats to the pasteboard and auto-paste into active app</td>
+            </tr>
+            <tr>
+              <td class="py-3 px-4 font-mono text-orange-300">📌 Pin Icon</td>
+              <td class="py-3 px-4">Pin up to 10 items to the top; pinned items survive "Clear history" and app restarts</td>
+            </tr>
+            <tr>
+              <td class="py-3 px-4 font-mono text-indigo-300">Esc or Click Outside</td>
+              <td class="py-3 px-4">Dismiss the floating panel without changing your current clipboard</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- STEP 4: BUILD FROM OPEN SOURCE -->
+    <section class="space-y-4">
+      <div class="flex items-center gap-3">
+        <span class="w-8 h-8 rounded-lg bg-purple-600/20 text-purple-400 font-mono font-bold flex items-center justify-center text-sm border border-purple-500/30">4</span>
+        <h3 class="text-xl sm:text-2xl font-bold text-white">100% Open Source — Build It Yourself</h3>
+      </div>
+
+      <div class="bg-slate-900/60 p-5 rounded-2xl border border-slate-800 space-y-3 text-xs sm:text-sm text-slate-300">
+        <p>
+          Clippy is written in ~400 lines of dependency-free native Swift (<code class="font-mono text-indigo-300">AppKit</code>, <code class="font-mono text-indigo-300">SwiftUI</code>, <code class="font-mono text-indigo-300">Carbon.HIToolbox</code>, <code class="font-mono text-indigo-300">CryptoKit</code>). Everything lives locally in <code class="font-mono text-slate-200">~/Library/Application Support/Clippy</code>—zero network permissions, zero third-party SDKs.
+        </p>
+        <pre class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-slate-200 overflow-x-auto">git clone https://github.com/abumchisom/clippy.git
+cd clippy
+./build.sh install
+open /Applications/Clippy.app</pre>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-slate-900 bg-slate-950 py-10 text-center text-xs text-slate-500">
+    <div class="max-w-5xl mx-auto px-4 space-y-3">
+      <div class="flex items-center justify-center gap-2.5">
+        <img src="./assets/icon.png" alt="Clippy" class="w-6 h-6 rounded-md" />
+        <span class="font-bold text-slate-300">Clippy for macOS</span>
+      </div>
+      <p class="text-sm font-medium text-slate-300">
+        Created by <span class="text-indigo-400 font-bold">Joseph Chisom Ofonagoro</span>
+      </p>
+      <p class="text-xs text-slate-500">Native macOS Multi-Format Clipboard Manager • Open Source under the MIT License</p>
+      <div class="flex flex-wrap justify-center gap-6 pt-2 text-slate-400">
+        <a href="./Clippy.dmg" download class="hover:text-emerald-400 transition-colors">Download .dmg</a>
+        <a href="./Clippy-macOS.zip" download class="hover:text-emerald-400 transition-colors">Download .zip</a>
+        <a href="https://github.com/abumchisom/clippy" target="_blank" rel="noopener noreferrer" class="hover:text-indigo-400 transition-colors">GitHub Repository</a>
+        <a href="#install-guide" class="hover:text-white transition-colors">Setup Guide</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Interactive Simulator Script -->
+  <script>
+    const MAX_PINS = 10;
+    let selectedId = 1;
+    let nextId = 8;
+    let demoItems = [
+      { id: 1, pinned: true,  kind: 'Text',  fmts: 2, size: '68 bytes', time: '2m ago',  title: 'git push -u origin main && gh release create v1.0.0 docs/Clippy.dmg' },
+      { id: 2, pinned: true,  kind: 'Image', fmts: 3, size: '412 KB',   time: '8m ago',  title: 'Image 1440×900 (Product Hero Screenshot)' },
+      { id: 3, pinned: true,  kind: 'Files', fmts: 2, size: '2.4 MB',   time: '19m ago', title: 'Brand-Guidelines.pdf, Logo-Vector.svg' },
+      { id: 4, pinned: false, kind: 'Text',  fmts: 3, size: '142 bytes',time: '1m ago',  title: 'https://abumchisom.github.io/clippy/ — Download Clippy for macOS!' },
+      { id: 5, pinned: false, kind: 'Text',  fmts: 1, size: '54 bytes', time: '4m ago',  title: 'export DATABASE_URL="postgresql://localhost:5432/app"' },
+      { id: 6, pinned: false, kind: 'Image', fmts: 2, size: '188 KB',   time: '11m ago', title: 'Image 512×512 (AppIcon@2x.png)' },
+      { id: 7, pinned: false, kind: 'Files', fmts: 2, size: '84 KB',    time: '25m ago', title: 'Store.swift, UI.swift, main.swift' },
+    ];
+
+    function showToast(msg) {
+      const el = document.getElementById('demo-toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function iconFor(kind) {
+      if (kind === 'Image') {
+        return `<div class="w-10 h-10 rounded-lg bg-gradient-to-tr from-indigo-500 via-purple-500 to-cyan-400 flex items-center justify-center text-white text-xs font-bold shrink-0 shadow">IMG</div>`;
+      }
+      if (kind === 'Files') {
+        return `<div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-cyan-300 text-base shrink-0">📄</div>`;
+      }
+      return `<div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 text-base shrink-0">≡</div>`;
+    }
+
+    function togglePinDemo(id, ev) {
+      ev.stopPropagation();
+      const item = demoItems.find(x => x.id === id);
+      if (!item) return;
+      const pinnedCount = demoItems.filter(x => x.pinned).length;
+      if (!item.pinned && pinnedCount >= MAX_PINS) {
+        showToast(`You can only pin ${MAX_PINS} items. Unpin one first.`);
+        return;
+      }
+      item.pinned = !item.pinned;
+      renderDemo();
+    }
+
+    function deleteDemo(id, ev) {
+      ev.stopPropagation();
+      demoItems = demoItems.filter(x => x.id !== id);
+      renderDemo();
+    }
+
+    function pickDemo(id) {
+      selectedId = id;
+      const item = demoItems.find(x => x.id === id);
+      if (item) showToast(`Pasted: "${item.title.slice(0, 34)}${item.title.length > 34 ? '…' : ''}"`);
+      renderDemo();
+    }
+
+    function clearDemoUnpinned() {
+      demoItems = demoItems.filter(x => x.pinned);
+      showToast('Cleared unpinned history (kept pins)');
+      renderDemo();
+    }
+
+    function addDemoClip() {
+      const samples = [
+        { kind: 'Text',  fmts: 2, size: '92 bytes', title: 'curl -fsSL https://abumchisom.github.io/clippy/install.sh | bash' },
+        { kind: 'Image', fmts: 3, size: '640 KB',   title: 'Image 2560×1600 (CleanShot Capture)' },
+        { kind: 'Files', fmts: 2, size: '1.1 MB',   title: 'Q4-Report.xlsx, Summary-Deck.key' },
+        { kind: 'Text',  fmts: 3, size: '115 bytes',title: 'Meeting notes: Ship public open-source macOS clipboard repo + GitHub Pages!' }
+      ];
+      const pick = samples[nextId % samples.length];
+      const id = nextId++;
+      demoItems.unshift({ id, pinned: false, time: 'just now', ...pick });
+      selectedId = id;
+      showToast('Captured new item on clipboard');
+      renderDemo();
+    }
+
+    function rowHTML(item) {
+      const isSel = item.id === selectedId;
+      return `
+        <div onclick="pickDemo(${item.id})" class="group flex items-start gap-2.5 p-2 rounded-xl cursor-pointer transition-colors ${isSel ? 'bg-indigo-500/25 border border-indigo-500/30' : 'hover:bg-slate-800/70 border border-transparent'}">
+          ${iconFor(item.kind)}
+          <div class="min-w-0 flex-1">
+            <div class="text-xs text-slate-100 font-medium line-clamp-2 break-words">${item.title}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${item.kind} · ${item.fmts} format${item.fmts === 1 ? '' : 's'} · ${item.size} · ${item.time}</div>
+          </div>
+          <div class="flex flex-col items-center gap-1.5 shrink-0 pl-1">
+            <button onclick="togglePinDemo(${item.id}, event)" title="${item.pinned ? 'Unpin' : 'Pin'}" class="text-xs ${item.pinned ? 'text-orange-400' : 'text-slate-500 hover:text-slate-300'}">📌</button>
+            <button onclick="deleteDemo(${item.id}, event)" title="Delete" class="text-[11px] text-slate-500 hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity">✕</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDemo() {
+      const q = (document.getElementById('demo-search').value || '').toLowerCase();
+      const match = x => !q || x.title.toLowerCase().includes(q) || x.kind.toLowerCase().includes(q);
+      const pinnedAll = demoItems.filter(x => x.pinned);
+      document.getElementById('demo-pin-count').textContent = `📌 ${pinnedAll.length}/${MAX_PINS}`;
+
+      const pinned = pinnedAll.filter(match);
+      const recent = demoItems.filter(x => !x.pinned && match(x));
+      const container = document.getElementById('demo-list');
+
+      if (!pinned.length && !recent.length) {
+        container.innerHTML = `<div class="py-16 text-center text-xs text-slate-500">${demoItems.length ? 'No matches.' : 'Copy something and it will show up here.'}</div>`;
+        return;
+      }
+
+      let html = '';
+      if (pinned.length) {
+        html += `<div class="px-2 pt-1.5 pb-0.5 text-[10px] font-bold tracking-wider uppercase text-slate-400">Pinned</div>`;
+        html += pinned.map(rowHTML).join('');
+      }
+      if (recent.length) {
+        html += `<div class="px-2 pt-2.5 pb-0.5 text-[10px] font-bold tracking-wider uppercase text-slate-400">Recent</div>`;
+        html += recent.map(rowHTML).join('');
+      }
+      container.innerHTML = html;
+    }
+
+    function copyInstallCmd() {
+      const cmd = document.getElementById('install-cmd').textContent;
+      navigator.clipboard.writeText(cmd);
+      const btn = document.getElementById('copy-cmd-btn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => (btn.textContent = 'Copy'), 1800);
+    }
+
+    renderDemo();
+  </script>
+</body>
+</html>
