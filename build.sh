@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Clippy.app.
+# Builds Clippy.app (including nested ClippyHelper.app 24/7 shortcut daemon).
 # Usage:
 #   ./build.sh            -> builds native Clippy.app in build/
 #   ./build.sh install    -> builds native Clippy.app and installs to /Applications
@@ -8,12 +8,15 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="${CLIPPY_VERSION:-1.1.0}"
-BUILD_NUM="${CLIPPY_BUILD:-2}"
-NOTES="${CLIPPY_NOTES:-Always-on background LaunchAgent (⌃⌘V stays active across restarts & when hiding menu icon) plus 100% local privacy with SHA-256 verified OTA auto-updates.}"
+VERSION="${CLIPPY_VERSION:-1.2.0}"
+BUILD_NUM="${CLIPPY_BUILD:-3}"
+NOTES="${CLIPPY_NOTES:-Spotlight-style ⌃⌘V wake-up: Quit Clippy exits immediately with no dialog, and pressing ⌃⌘V wakes Clippy right back up anytime via the lightweight ClippyHelper daemon.}"
+
 APP="build/Clippy.app"
+HELPER_APP="$APP/Contents/Helpers/ClippyHelper.app"
+
 rm -rf build
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$HELPER_APP/Contents/MacOS"
 
 # Generate AppIcon.icns
 if [ -f scripts/make_icon.swift ]; then
@@ -23,18 +26,43 @@ if [ -f scripts/make_icon.swift ]; then
 fi
 
 if [ "${1:-}" = "release" ]; then
-  echo "Compiling Universal binary v${VERSION} (build ${BUILD_NUM}, arm64 + x86_64 for macOS 14.0+)..."
+  echo "Compiling Universal binaries v${VERSION} (build ${BUILD_NUM}, arm64 + x86_64 for macOS 14.0+)..."
   swiftc -O -target arm64-apple-macos14.0 Sources/*.swift -o build/Clippy-arm64 &
-  PID_ARM=$!
+  P1=$!
   swiftc -O -target x86_64-apple-macos14.0 Sources/*.swift -o build/Clippy-x86_64 &
-  PID_X86=$!
-  wait "$PID_ARM"
-  wait "$PID_X86"
+  P2=$!
+  swiftc -O -target arm64-apple-macos14.0 Helper/main.swift Sources/Store.swift -o build/Helper-arm64 &
+  P3=$!
+  swiftc -O -target x86_64-apple-macos14.0 Helper/main.swift Sources/Store.swift -o build/Helper-x86_64 &
+  P4=$!
+  wait "$P1" "$P2" "$P3" "$P4"
+
   lipo -create build/Clippy-arm64 build/Clippy-x86_64 -output "$APP/Contents/MacOS/Clippy"
-  rm -f build/Clippy-arm64 build/Clippy-x86_64
+  lipo -create build/Helper-arm64 build/Helper-x86_64 -output "$HELPER_APP/Contents/MacOS/ClippyHelper"
+  rm -f build/Clippy-arm64 build/Clippy-x86_64 build/Helper-arm64 build/Helper-x86_64
 else
-  swiftc -O -target "$(uname -m)-apple-macos14.0" Sources/*.swift -o "$APP/Contents/MacOS/Clippy"
+  ARCH="$(uname -m)"
+  swiftc -O -target "${ARCH}-apple-macos14.0" Sources/*.swift -o "$APP/Contents/MacOS/Clippy" &
+  P1=$!
+  swiftc -O -target "${ARCH}-apple-macos14.0" Helper/main.swift Sources/Store.swift -o "$HELPER_APP/Contents/MacOS/ClippyHelper" &
+  P2=$!
+  wait "$P1" "$P2"
 fi
+
+cat > "$HELPER_APP/Contents/Info.plist" <<HPL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>ClippyHelper</string>
+<key>CFBundleExecutable</key><string>ClippyHelper</string>
+<key>CFBundleIdentifier</key><string>local.chisom.clippy.helper</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>${VERSION}</string>
+<key>CFBundleVersion</key><string>${BUILD_NUM}</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSUIElement</key><true/>
+</dict></plist>
+HPL
 
 cat > "$APP/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
@@ -55,11 +83,15 @@ cat > "$APP/Contents/Info.plist" <<PL
 </dict></plist>
 PL
 
-codesign --force --deep --identifier local.chisom.clippy -s - "$APP"
+# Sign inner helper first with its own identifier, then outer app
+codesign --force --identifier local.chisom.clippy.helper -s - "$HELPER_APP"
+codesign --force --identifier local.chisom.clippy -s - "$APP"
 echo "Built $APP (v${VERSION}, build ${BUILD_NUM})"
 
 if [ "${1:-}" = "install" ]; then
-  if pgrep -x "Clippy" >/dev/null 2>&1; then killall Clippy || true; sleep 0.4; fi
+  if pgrep -x "Clippy" >/dev/null 2>&1; then killall Clippy || true; fi
+  if pgrep -x "ClippyHelper" >/dev/null 2>&1; then killall ClippyHelper || true; fi
+  sleep 0.4
   rm -rf /Applications/Clippy.app
   cp -R "$APP" /Applications/
   xattr -cr /Applications/Clippy.app 2>/dev/null || true

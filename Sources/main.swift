@@ -5,11 +5,10 @@ import Carbon.HIToolbox
 final class ClipPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
-    // Intercept ⌘W and ⌘Q while the popup is focused so closing it hides the popup
-    // instead of terminating the background ⌃⌘V clipboard agent.
+    // Intercept ⌘W while the popup is focused so it hides the popup cleanly
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if flags == .command, let ch = event.charactersIgnoringModifiers?.lowercased(), (ch == "w" || ch == "q") {
+        if flags == .command, let ch = event.charactersIgnoringModifiers?.lowercased(), ch == "w" {
             orderOut(nil)
             return true
         }
@@ -23,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let updater = Updater.shared
     var panel: ClipPanel?
     var statusItem: NSStatusItem!
-    var hotKey: EventHotKeyRef?
+    var fallbackHotKey: EventHotKeyRef?
     var askedAX = false
 
     private var hideMenuIcon: Bool {
@@ -36,12 +35,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         AppDelegate.shared = self
+        let shouldShowImmediately = CommandLine.arguments.contains("--show")
 
-        // Prevent duplicate instances: if another Clippy is already running, quit this extra copy.
+        // Single-instance guard: if another Clippy is already running, tell it to show and exit this extra copy
         if let bundleID = Bundle.main.bundleIdentifier {
             let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
                 .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
             if !others.isEmpty {
+                if shouldShowImmediately {
+                    DistributedNotificationCenter.default().postNotificationName(
+                        Notification.Name("local.chisom.clippy.show"),
+                        object: nil,
+                        userInfo: nil,
+                        deliverImmediately: true
+                    )
+                }
                 NSApp.terminate(nil)
                 return
             }
@@ -49,10 +57,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         promptMoveFromDMGIfNeeded()
         LaunchAgentManager.ensureDefaultEnabled()
+        HelperAgentManager.ensureRunning()
+        registerDistributedListeners()
+
         store.start()
         setupStatusItem()
-        registerHotKey()
         updater.start()
+
+        // Only register fallback hotkey inside Clippy when running uninstalled from a /Volumes DMG
+        if Bundle.main.bundlePath.hasPrefix("/Volumes/") {
+            registerFallbackHotKey()
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                if !HelperAgentManager.isHelperRunning {
+                    self?.registerFallbackHotKey()
+                }
+            }
+        }
+
+        if shouldShowImmediately {
+            DispatchQueue.main.async { [weak self] in
+                self?.show()
+            }
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -60,15 +87,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return true
     }
 
-    // If user launched Clippy straight from the mounted .dmg (/Volumes/Clippy),
-    // closing/ejecting the .dmg icon would kill Clippy. Offer 1-click install to /Applications.
+    private func registerDistributedListeners() {
+        let dnc = DistributedNotificationCenter.default()
+        dnc.addObserver(
+            self,
+            selector: #selector(handleRemoteToggle),
+            name: Notification.Name("local.chisom.clippy.toggle"),
+            object: nil,
+            suspensionBehavior: .deliverImmediately
+        )
+        dnc.addObserver(
+            self,
+            selector: #selector(handleRemoteShow),
+            name: Notification.Name("local.chisom.clippy.show"),
+            object: nil,
+            suspensionBehavior: .deliverImmediately
+        )
+    }
+
+    @objc private func handleRemoteToggle() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if let hk = self.fallbackHotKey {
+                UnregisterEventHotKey(hk)
+                self.fallbackHotKey = nil
+            }
+            self.toggle()
+        }
+    }
+
+    @objc private func handleRemoteShow() {
+        DispatchQueue.main.async { [weak self] in self?.show() }
+    }
+
     private func promptMoveFromDMGIfNeeded() {
         let path = Bundle.main.bundlePath
         guard path.hasPrefix("/Volumes/") else { return }
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = "Move Clippy to Applications?"
-        alert.informativeText = "Clippy is running from a mounted disk image. Moving it to Applications keeps ⌃⌘V working even after you close or eject the installer."
+        alert.informativeText = "Moving Clippy to Applications enables the global ⌃⌘V shortcut to wake Clippy anytime—even after you quit it."
         alert.addButton(withTitle: "Move to Applications")
         alert.addButton(withTitle: "Not Now")
         if alert.runModal() == .alertFirstButtonReturn {
@@ -87,8 +145,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    // MARK: Hotkey  (⌃⌘V)
-    func registerHotKey() {
+    // MARK: Fallback Hotkey (used only if ClippyHelper isn't running)
+    func registerFallbackHotKey() {
+        guard fallbackHotKey == nil else { return }
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
             DispatchQueue.main.async { AppDelegate.shared.toggle() }
@@ -96,7 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }, 1, &spec, nil, nil)
         RegisterEventHotKey(UInt32(kVK_ANSI_V), UInt32(controlKey | cmdKey),
                             EventHotKeyID(signature: OSType(0x434C4950), id: 1),
-                            GetApplicationEventTarget(), 0, &hotKey)
+                            GetApplicationEventTarget(), 0, &fallbackHotKey)
     }
 
     // MARK: Status item
@@ -113,6 +172,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func toggle() { if panel?.isVisible == true { hide() } else { show() } }
 
     func show() {
+        store.load() // Pick up anything ClippyHelper captured while Clippy was quit
+        if let existing = panel, existing.isVisible {
+            existing.orderFrontRegardless()
+            existing.makeKeyAndOrderFront(nil)
+            return
+        }
         let p = panel ?? makePanel()
         panel = p
         let view = PanelView(
@@ -128,6 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let f = screen?.visibleFrame {
             p.setFrameOrigin(NSPoint(x: f.midX - 220, y: f.midY - 290))
         }
+        p.orderFrontRegardless()
         p.makeKeyAndOrderFront(nil)
     }
 
@@ -194,22 +260,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func toggleAutoUpdate() {
         updater.autoUpdateEnabled.toggle()
     }
-    @objc func quitAction() {
-        hide()
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = "Stop Clippy Background Shortcut (⌃⌘V)?"
-        alert.informativeText = "Quitting stops clipboard capture and ⌃⌘V until you reopen Clippy.\n\nIf you just want the icon out of your menu bar, choose \"Hide Menu Icon\" instead—⌃⌘V will stay active!"
-        alert.addButton(withTitle: "Hide Menu Icon (Keep ⌃⌘V)")
-        alert.addButton(withTitle: "Quit Completely")
-        alert.addButton(withTitle: "Cancel")
-        let res = alert.runModal()
-        if res == .alertFirstButtonReturn {
-            hideMenuIcon = true
-        } else if res == .alertSecondButtonReturn {
-            // Unload LaunchAgent KeepAlive only if user deliberately quits; it will still start next login if enabled.
-            NSApp.terminate(nil)
-        }
+    @objc func quit() {
+        // Quits Clippy immediately & cleanly; ClippyHelper stays listening so ⌃⌘V wakes Clippy anytime!
+        NSApp.terminate(nil)
     }
 
     func populateMenu(_ menu: NSMenu) {
@@ -222,10 +275,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         menu.addItem(withTitle: "Clear history (keep pins)", action: #selector(clearAction), keyEquivalent: "").target = self
 
-        let hideIcon = menu.addItem(withTitle: hideMenuIcon ? "Show menu bar icon" : "Hide menu bar icon (keep ⌃⌘V active)", action: #selector(toggleMenuIcon), keyEquivalent: "")
+        let hideIcon = menu.addItem(withTitle: hideMenuIcon ? "Show menu bar icon" : "Hide menu bar icon", action: #selector(toggleMenuIcon), keyEquivalent: "")
         hideIcon.target = self
 
-        let login = menu.addItem(withTitle: "Always run in background (Launch at login)", action: #selector(toggleLogin), keyEquivalent: "")
+        let login = menu.addItem(withTitle: "Launch menu bar at login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self; login.state = LaunchAgentManager.isEnabled ? .on : .off
 
         menu.addItem(.separator())
@@ -241,7 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         autoUpd.target = self; autoUpd.state = updater.autoUpdateEnabled ? .on : .off
 
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit Clippy…", action: #selector(quitAction), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Quit Clippy", action: #selector(quit), keyEquivalent: "q").target = self
     }
 }
 

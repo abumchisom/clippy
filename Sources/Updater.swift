@@ -14,8 +14,8 @@ struct ReleaseManifest: Codable {
 final class Updater: ObservableObject {
     static let shared = Updater()
 
-    static let currentVersion: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1.0"
-    static let currentBuild: Int = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "2") ?? 2
+    static let currentVersion: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.0"
+    static let currentBuild: Int = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "3") ?? 3
     static let manifestURL = URL(string: "https://abumchisom.github.io/clippy/version.json")!
 
     @Published var statusText: String = "v\(Updater.currentVersion) · Up to date"
@@ -36,7 +36,6 @@ final class Updater: ObservableObject {
     private var timer: Timer?
 
     func start() {
-        // Check shortly after launch, then every 6 hours
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
             self?.checkForUpdates(userInitiated: false)
         }
@@ -118,7 +117,6 @@ final class Updater: ObservableObject {
                 return
             }
 
-            // Verify SHA-256 integrity before extracting anything
             let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
             guard digest.lowercased() == manifest.sha256.lowercased() else {
                 DispatchQueue.main.async {
@@ -147,7 +145,6 @@ final class Updater: ObservableObject {
                     throw NSError(domain: "ClippyOTA", code: 2)
                 }
 
-                // Clear quarantine attribute on extracted bundle
                 let xattr = Process()
                 xattr.executableURL = URL(fileURLWithPath: "/usr/bin/xattr")
                 xattr.arguments = ["-cr", newApp.path]
@@ -157,7 +154,6 @@ final class Updater: ObservableObject {
                 let targetPath = Self.installTargetPath()
                 let pid = ProcessInfo.processInfo.processIdentifier
 
-                // Detached trampoline replaces bundle after current process exits and relaunches
                 let script = """
                 while kill -0 \(pid) 2>/dev/null; do sleep 0.15; done
                 rm -rf "\(targetPath)"
@@ -210,15 +206,112 @@ final class Updater: ObservableObject {
     }
 }
 
-/// Manages a user LaunchAgent (`~/Library/LaunchAgents/local.chisom.clippy.plist`)
-/// so Clippy starts automatically on login and stays available via ⌃⌘V even on ad-hoc signed builds
-/// where SMAppService requires a paid Apple Developer Team ID.
+/// Manages the permanent `ClippyHelper` shortcut daemon (`local.chisom.clippy.helper`),
+/// which stays alive in the background with `KeepAlive = true` so ⌃⌘V ALWAYS summons Clippy
+/// even after the user clicks "Quit Clippy" (just like ⌘Space triggers Spotlight).
+enum HelperAgentManager {
+    static let label = "local.chisom.clippy.helper"
+    static let helperBundleID = "local.chisom.clippy.helper"
+
+    static var plistURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/LaunchAgents/\(label).plist")
+    }
+
+    static var helperExecutablePath: String {
+        let appBase = FileManager.default.fileExists(atPath: "/Applications/Clippy.app/Contents/Helpers/ClippyHelper.app/Contents/MacOS/ClippyHelper")
+            ? "/Applications/Clippy.app"
+            : Bundle.main.bundlePath
+        return "\(appBase)/Contents/Helpers/ClippyHelper.app/Contents/MacOS/ClippyHelper"
+    }
+
+    static var isHelperRunning: Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: helperBundleID).isEmpty
+    }
+
+    static func ensureRunning() {
+        guard !Bundle.main.bundlePath.hasPrefix("/Volumes/") else { return }
+        let execPath = helperExecutablePath
+        guard FileManager.default.fileExists(atPath: execPath) else { return }
+
+        let dir = plistURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+            <key>Label</key>
+            <string>\(label)</string>
+            <key>ProgramArguments</key>
+            <array>
+                <string>\(execPath)</string>
+            </array>
+            <key>RunAtLoad</key>
+            <true/>
+            <key>KeepAlive</key>
+            <true/>
+            <key>ProcessType</key>
+            <string>Interactive</string>
+        </dict>
+        </plist>
+        """
+
+        let existing = try? String(contentsOf: plistURL, encoding: .utf8)
+        let plistChanged = existing != xml
+        if plistChanged {
+            try? xml.write(to: plistURL, atomically: true, encoding: .utf8)
+        }
+
+        let lastHelperBuild = UserDefaults.standard.integer(forKey: "helperInstalledBuild")
+        let needsReload = plistChanged || lastHelperBuild != Updater.currentBuild || !isHelperRunning
+
+        if needsReload {
+            let uid = getuid()
+            if isHelperRunning {
+                runLaunchctl(["bootout", "gui/\(uid)/\(label)"])
+                Thread.sleep(forTimeInterval: 0.15)
+            }
+            // RunAtLoad=true in the plist starts ClippyHelper immediately on bootstrap
+            // (do NOT call kickstart -k right after bootstrap, which triggers launchd's 10s throttle!)
+            runLaunchctl(["bootstrap", "gui/\(uid)", plistURL.path])
+            UserDefaults.standard.set(Updater.currentBuild, forKey: "helperInstalledBuild")
+
+            // Direct launch fallback in case launchd is delayed on a given macOS setup
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                if !isHelperRunning {
+                    let helperAppURL = URL(fileURLWithPath: execPath)
+                        .deletingLastPathComponent()
+                        .deletingLastPathComponent()
+                        .deletingLastPathComponent()
+                    let cfg = NSWorkspace.OpenConfiguration()
+                    cfg.activates = false
+                    NSWorkspace.shared.openApplication(at: helperAppURL, configuration: cfg, completionHandler: nil)
+                }
+            }
+        }
+    }
+
+    private static func runLaunchctl(_ args: [String]) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        p.arguments = args
+        p.standardOutput = Pipe()
+        p.standardError = Pipe()
+        try? p.run()
+        p.waitUntilExit()
+    }
+}
+
+/// Optional login agent for showing Clippy's menu bar icon at login (NO KeepAlive,
+/// so clicking "Quit Clippy" quits immediately and stays shut until ⌃⌘V wakes it).
 enum LaunchAgentManager {
     static let label = "local.chisom.clippy"
 
     static var plistURL: URL {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        return home.appendingPathComponent("Library/LaunchAgents/\(label).plist")
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/LaunchAgents/\(label).plist")
     }
 
     static var isEnabled: Bool {
@@ -226,30 +319,27 @@ enum LaunchAgentManager {
     }
 
     static var executablePath: String {
-        let appPath = FileManager.default.fileExists(atPath: "/Applications/Clippy.app/Contents/MacOS/Clippy")
+        FileManager.default.fileExists(atPath: "/Applications/Clippy.app/Contents/MacOS/Clippy")
             ? "/Applications/Clippy.app/Contents/MacOS/Clippy"
             : (Bundle.main.executablePath ?? "/Applications/Clippy.app/Contents/MacOS/Clippy")
-        return appPath
     }
 
     static func ensureDefaultEnabled() {
-        // Auto-enable on first launch if installed outside temporary /Volumes DMG
         guard !Bundle.main.bundlePath.hasPrefix("/Volumes/") else { return }
         if UserDefaults.standard.object(forKey: "launchAtLoginConfigured") == nil {
             UserDefaults.standard.set(true, forKey: "launchAtLoginConfigured")
             setEnabled(true)
         } else if isEnabled {
-            // Keep executable path refreshed in plist
+            // Rewrite plist without KeepAlive so Quit stays cleanly shut until ⌃⌘V
             writePlist()
         }
     }
 
     static func setEnabled(_ enabled: Bool) {
-        let fm = FileManager.default
         if enabled {
             writePlist()
         } else {
-            try? fm.removeItem(at: plistURL)
+            try? FileManager.default.removeItem(at: plistURL)
         }
     }
 
@@ -269,11 +359,6 @@ enum LaunchAgentManager {
             </array>
             <key>RunAtLoad</key>
             <true/>
-            <key>KeepAlive</key>
-            <dict>
-                <key>SuccessfulExit</key>
-                <false/>
-            </dict>
             <key>ProcessType</key>
             <string>Interactive</string>
         </dict>

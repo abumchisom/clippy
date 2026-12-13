@@ -19,14 +19,18 @@ final class ClipStore: ObservableObject {
 
     @Published var items: [ClipItem] = []
     @Published var toast: String?
-    @Published var paused = false
+    @Published var paused: Bool = UserDefaults(suiteName: "local.chisom.clippy")?.bool(forKey: "pausedCapturing") ?? false {
+        didSet {
+            UserDefaults(suiteName: "local.chisom.clippy")?.set(paused, forKey: "pausedCapturing")
+        }
+    }
 
     static let maxPins = 10
     let maxHistory = 100
     let maxBytes = 50_000_000
 
     private let root: URL
-    private var lastChange = NSPasteboard.general.changeCount
+    private var lastChange = -1
     private var timer: Timer?
 
     init() {
@@ -40,8 +44,18 @@ final class ClipStore: ObservableObject {
     var recent: [ClipItem] { items.filter { !$0.pinned } }
 
     func start() {
-        timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in self?.poll() }
+        load()
+        poll(isInitialCheck: true)
+        timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in self?.poll(isInitialCheck: false) }
         RunLoop.main.add(timer!, forMode: .common)
+    }
+
+    /// Called by ClippyHelper only while the main Clippy app is quit.
+    func pollOnceFromHelper() {
+        let pb = NSPasteboard.general
+        guard pb.changeCount != lastChange else { return }
+        load()
+        poll(isInitialCheck: lastChange == -1)
     }
 
     // MARK: Persistence
@@ -49,10 +63,12 @@ final class ClipStore: ObservableObject {
     private func dir(_ id: UUID) -> URL { root.appendingPathComponent(id.uuidString, isDirectory: true) }
     func thumbURL(_ item: ClipItem) -> URL { dir(item.id).appendingPathComponent("thumb.png") }
 
-    private func load() {
+    func load() {
         guard let d = try? Data(contentsOf: indexURL),
               let arr = try? JSONDecoder().decode([ClipItem].self, from: d) else { return }
-        items = arr
+        if items != arr {
+            items = arr
+        }
     }
 
     private func save() {
@@ -60,7 +76,7 @@ final class ClipStore: ObservableObject {
     }
 
     // MARK: Capture
-    private func poll() {
+    private func poll(isInitialCheck: Bool) {
         let pb = NSPasteboard.general
         guard pb.changeCount != lastChange else { return }
         lastChange = pb.changeCount
@@ -81,13 +97,18 @@ final class ClipStore: ObservableObject {
             if !row.isEmpty { blobs.append(row) }
         }
         guard !blobs.isEmpty else { return }
-        guard total <= maxBytes else { flash("Skipped: copied item is too large"); return }
+        guard total <= maxBytes else {
+            if !isInitialCheck { flash("Skipped: copied item is too large") }
+            return
+        }
 
         var hasher = SHA256()
         for row in blobs { for (t, d) in row { hasher.update(data: Data(t.utf8)); hasher.update(data: d) } }
         let hash = hasher.finalize().map { String(format: "%02x", $0) }.joined()
 
-        if let idx = items.firstIndex(where: { $0.hash == hash }) {   // duplicate -> bump
+        if let idx = items.firstIndex(where: { $0.hash == hash }) {
+            // On startup check, if the item is already known, don't reorder history
+            if isInitialCheck { return }
             var it = items.remove(at: idx); it.date = Date()
             items.insert(it, at: 0); save(); return
         }
