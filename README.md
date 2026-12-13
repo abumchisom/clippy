@@ -13,9 +13,9 @@ Keep up to **100 clipboard items** across **plain text, rich text/HTML, images, 
 - **Multi-Item History (100 Items):** Automatically captures everything you copy (`⌘C`) and persists across restarts.
 - **Full Multi-Format Fidelity:** Stores every raw `NSPasteboardItem` representation (plain text, RTF, HTML, PNG/TIFF images, copied files in Finder) so pasting restores the item exactly as copied.
 - **Pin Up to 10 Essentials (`📌`):** Lock up to 10 frequently used snippets, links, images, or files to the top. Pinned items are never evicted and survive **Clear history**.
-- **Global Floating Panel (`⌃⌘V`):** Opens over any window or full-screen Space without stealing focus permanently. Type to search immediately, navigate with `↑` / `↓`, and press `↩ Return` (or click) to paste.
+- **Global Floating Panel (`⌃⌘V`) — Always On:** Registers a lightweight user `LaunchAgent` on install so `⌃⌘V` works automatically on every login—and keeps working even if you close the popup (`Esc` / `⌘W`) or hide the menu bar icon (`⚙️` gear menu inside the popup).
 - **Password-Manager Safe:** Automatically skips concealed and transient pasteboard items (`org.nspasteboard.ConcealedType`, `TransientType`, 1Password, Keychain).
-- **100% Local & Dependency-Free:** ~400 lines of pure Swift (`AppKit`, `SwiftUI`, `Carbon.HIToolbox`, `CryptoKit`). Zero network access, zero telemetry, Universal Binary (`arm64` + `x86_64`) for macOS 14.0 Sonoma and newer.
+- **100% Local Data + SHA-256 Verified OTA Updates:** Every copied item stays strictly on your Mac in `~/Library/Application Support/Clippy` (zero telemetry, zero uploads). Clippy checks a static `version.json` manifest on GitHub Pages in the background, verifies the new build's SHA-256 hash via `CryptoKit`, and updates in place while preserving all pins and history. Universal Binary (`arm64` + `x86_64`) for macOS 14.0 Sonoma and newer.
 
 ---
 

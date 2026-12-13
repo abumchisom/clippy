@@ -33,7 +33,7 @@
         <img src="./assets/icon.png" alt="Clippy App Icon" class="w-10 h-10 rounded-xl shadow-lg shadow-indigo-500/20" />
         <div>
           <span class="font-bold text-lg text-white tracking-tight">Clippy</span>
-          <span class="hidden sm:inline-block ml-2 text-[10px] font-semibold tracking-wider text-indigo-400 uppercase bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-full">macOS v1.0 • Open Source</span>
+          <span class="hidden sm:inline-block ml-2 text-[10px] font-semibold tracking-wider text-indigo-400 uppercase bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-full">macOS v1.1 • Local + OTA</span>
         </div>
       </a>
 
@@ -336,24 +336,45 @@
               <td class="py-3 px-4">Pin up to 10 items to the top; pinned items survive "Clear history" and app restarts</td>
             </tr>
             <tr>
-              <td class="py-3 px-4 font-mono text-indigo-300">Esc or Click Outside</td>
-              <td class="py-3 px-4">Dismiss the floating panel without changing your current clipboard</td>
+              <td class="py-3 px-4 font-mono text-indigo-300">Esc, ⌘W, or Click Outside</td>
+              <td class="py-3 px-4">Dismiss the floating panel while keeping the background ⌃⌘V service active</td>
+            </tr>
+            <tr>
+              <td class="py-3 px-4 font-mono text-emerald-300">⚙️ Gear Icon (Panel Footer)</td>
+              <td class="py-3 px-4">Hide/show the menu bar icon (⌃⌘V stays active!), toggle Launch at Login, or check for OTA updates</td>
             </tr>
           </tbody>
         </table>
       </div>
     </section>
 
-    <!-- STEP 4: BUILD FROM OPEN SOURCE -->
+    <!-- STEP 4: 100% LOCAL PRIVACY + AUTOMATIC OTA UPDATES -->
     <section class="space-y-4">
       <div class="flex items-center gap-3">
-        <span class="w-8 h-8 rounded-lg bg-purple-600/20 text-purple-400 font-mono font-bold flex items-center justify-center text-sm border border-purple-500/30">4</span>
+        <span class="w-8 h-8 rounded-lg bg-emerald-600/20 text-emerald-400 font-mono font-bold flex items-center justify-center text-sm border border-emerald-500/30">4</span>
+        <h3 class="text-xl sm:text-2xl font-bold text-white">Always-On Background Agent &amp; Silent OTA Updates</h3>
+      </div>
+
+      <div class="bg-gradient-to-r from-emerald-950/40 via-slate-900 to-slate-900 p-6 rounded-2xl border border-emerald-500/20 space-y-3 text-xs sm:text-sm text-slate-300">
+        <p class="leading-relaxed">
+          <strong class="text-white">Always Available via ⌃⌘V:</strong> Clippy registers a lightweight user <code class="font-mono text-emerald-300">LaunchAgent</code> on install so <kbd class="px-1.5 py-0.5 font-mono bg-slate-950 border border-slate-800 rounded">⌃⌘V</kbd> works automatically every time your Mac starts—and even if you hide the menu bar icon to keep your menu bar clean!
+        </p>
+        <p class="leading-relaxed text-slate-400">
+          <strong class="text-white">100% Local Data + Verified OTA Updates:</strong> Your clipboard history never leaves <code class="font-mono text-slate-200">~/Library/Application Support/Clippy</code> (zero uploads, zero telemetry). In the background, Clippy performs a read-only check against <code class="font-mono text-emerald-300">version.json</code> on GitHub Pages, verifies the new build's <strong>SHA-256 cryptographic hash</strong>, swaps <code class="font-mono text-slate-200">Clippy.app</code> in place, and relaunches seamlessly while preserving every pinned and recent item.
+        </p>
+      </div>
+    </section>
+
+    <!-- STEP 5: BUILD FROM OPEN SOURCE -->
+    <section class="space-y-4">
+      <div class="flex items-center gap-3">
+        <span class="w-8 h-8 rounded-lg bg-purple-600/20 text-purple-400 font-mono font-bold flex items-center justify-center text-sm border border-purple-500/30">5</span>
         <h3 class="text-xl sm:text-2xl font-bold text-white">100% Open Source — Build It Yourself</h3>
       </div>
 
       <div class="bg-slate-900/60 p-5 rounded-2xl border border-slate-800 space-y-3 text-xs sm:text-sm text-slate-300">
         <p>
-          Clippy is written in ~400 lines of dependency-free native Swift (<code class="font-mono text-indigo-300">AppKit</code>, <code class="font-mono text-indigo-300">SwiftUI</code>, <code class="font-mono text-indigo-300">Carbon.HIToolbox</code>, <code class="font-mono text-indigo-300">CryptoKit</code>). Everything lives locally in <code class="font-mono text-slate-200">~/Library/Application Support/Clippy</code>—zero network permissions, zero third-party SDKs.
+          Clippy is written in dependency-free native Swift (<code class="font-mono text-indigo-300">AppKit</code>, <code class="font-mono text-indigo-300">SwiftUI</code>, <code class="font-mono text-indigo-300">Carbon.HIToolbox</code>, <code class="font-mono text-indigo-300">CryptoKit</code>). Everything you copy stays strictly on your Mac in <code class="font-mono text-slate-200">~/Library/Application Support/Clippy</code>—zero third-party SDKs, zero cloud accounts.
         </p>
         <pre class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono text-slate-200 overflow-x-auto">git clone https://github.com/abumchisom/clippy.git
 cd clippy
